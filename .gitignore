@@ -1,0 +1,22 @@
+# OS files
+.DS_Store
+
+# IDE files
+.idea/
+*.iml
+.vscode/
+
+# Java / Maven
+backend/target/
+*.log
+
+# Frontend dependencies and build outputs
+node_modules/
+dist/
+build/
+coverage/
+
+# Local environment files
+.env
+.env.local
+.env.*.local

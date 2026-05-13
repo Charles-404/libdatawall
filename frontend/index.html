@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图书馆大数据墙</title>
+    <link rel="stylesheet" href="./assets/styles.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/echarts@5.5.1/dist/echarts.min.js"></script>
+    <script defer src="./assets/app.js"></script>
+</head>
+<body>
+<div class="page-shell">
+    <div class="screen-frame" id="screenFrame">
+        <header class="screen-header">
+            <div>
+                <p class="eyebrow">Library Intelligence Center</p>
+                <h1>图书馆大数据墙</h1>
+            </div>
+            <div class="header-meta">
+                <div class="meta-block">
+                    <span class="meta-label">数据模式</span>
+                    <strong id="modeLabel">初始化中</strong>
+                </div>
+                <div class="meta-block">
+                    <span class="meta-label">最后刷新</span>
+                    <strong id="lastUpdated">--</strong>
+                </div>
+                <div class="meta-block">
+                    <span class="meta-label">当前时间</span>
+                    <strong id="clockText">--</strong>
+                </div>
+            </div>
+        </header>
+
+        <main class="screen-grid">
+            <section class="panel hero-panel">
+                <div class="panel-title-wrap">
+                    <div>
+                        <h2>运行总览</h2>
+                        <p class="panel-subtitle">聚焦馆藏规模、读者活跃与流通变化，适用于首屏展示与日常巡视。</p>
+                    </div>
+                    <div class="action-group">
+                        <div class="live-pill">
+                            <span class="live-dot"></span>
+                            <span>数据轮询中</span>
+                        </div>
+                        <button class="ghost-button" id="refreshButton" type="button">刷新数据</button>
+                    </div>
+                </div>
+                <div class="overview-grid" id="overviewGrid"></div>
+            </section>
+
+            <section class="panel chart-panel">
+                <div class="panel-title-wrap">
+                    <h2>借阅趋势</h2>
+                    <span class="panel-hint">近 7 日借阅走势</span>
+                </div>
+                <div class="chart-box" id="borrowTrendChart"></div>
+            </section>
+
+            <section class="panel spotlight-panel">
+                <div class="panel-title-wrap">
+                    <div>
+                        <h2>本期焦点图书</h2>
+                        <p class="panel-subtitle">根据当前热门借阅排行自动聚合</p>
+                    </div>
+                    <div class="spotlight-toolbar">
+                        <span class="spotlight-rank" id="spotlightRank">TOP 01</span>
+                        <div class="spotlight-nav">
+                            <button class="spotlight-arrow" id="spotlightPrev" type="button" aria-label="上一条">‹</button>
+                            <button class="spotlight-arrow" id="spotlightNext" type="button" aria-label="下一条">›</button>
+                        </div>
+                    </div>
+                </div>
+                <div class="spotlight-body">
+                    <div class="spotlight-cover" id="spotlightCover">
+                        <div class="spotlight-glow"></div>
+                        <div class="book-stack">
+                            <span></span>
+                            <span></span>
+                        </div>
+                        <div class="book-shell">
+                            <div class="book-spine"></div>
+                            <div class="book-face">
+                                <span class="book-tag">HOT BOOK</span>
+                                <strong id="spotlightBookName">等待加载</strong>
+                                <small id="spotlightBookCount">-- 次借阅</small>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="spotlight-content" id="spotlightContent">
+                        <div class="spotlight-title-block">
+                            <p class="spotlight-eyebrow">Featured Title</p>
+                            <h3 id="spotlightHeadline">等待加载</h3>
+                        </div>
+                        <div class="spotlight-pagination" id="spotlightPagination"></div>
+                        <div class="spotlight-metrics" id="spotlightMetrics"></div>
+                        <div class="spotlight-copy">
+                            <p id="spotlightSummary">系统将根据热门借阅排行自动展示焦点图书。</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="panel chart-panel">
+                <div class="panel-title-wrap">
+                    <h2>热门图书</h2>
+                    <span class="panel-hint">当前热门借阅排行</span>
+                </div>
+                <div class="chart-box" id="topBooksChart"></div>
+            </section>
+
+            <section class="panel chart-panel">
+                <div class="panel-title-wrap">
+                    <h2>馆藏分类分布</h2>
+                    <span class="panel-hint">按资源类型统计</span>
+                </div>
+                <div class="chart-box" id="collectionChart"></div>
+            </section>
+
+            <section class="panel status-panel">
+                <div class="panel-title-wrap">
+                    <h2>系统状态</h2>
+                    <span class="panel-hint">采集与接口联调信息</span>
+                </div>
+                <div class="status-list" id="statusList"></div>
+            </section>
+        </main>
+    </div>
+</div>
+</body>
+</html>

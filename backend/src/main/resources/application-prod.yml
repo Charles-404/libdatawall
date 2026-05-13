@@ -1,0 +1,19 @@
+spring:
+  datasource:
+    url: ${ORACLE_URL:jdbc:oracle:thin:@//127.0.0.1:1521/ORCLPDB1}
+    username: ${ORACLE_USERNAME:library_readonly}
+    password: ${ORACLE_PASSWORD:change_me}
+    driver-class-name: oracle.jdbc.OracleDriver
+  data:
+    redis:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      timeout: 3s
+
+app:
+  screen:
+    cache-key: ${SCREEN_CACHE_KEY:screen:home:all}
+    cache-ttl-seconds: ${SCREEN_CACHE_TTL_SECONDS:300}
+  collector:
+    use-mock-data: ${COLLECTOR_USE_MOCK_DATA:false}
+    timezone: ${APP_TIMEZONE:Asia/Shanghai}
