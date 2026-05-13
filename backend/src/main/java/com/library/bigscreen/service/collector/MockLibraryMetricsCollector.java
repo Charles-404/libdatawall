@@ -4,6 +4,7 @@ import com.library.bigscreen.config.AppProperties;
 import com.library.bigscreen.model.dto.CollectedLibraryMetrics;
 import com.library.bigscreen.model.dto.DistributionItem;
 import com.library.bigscreen.model.dto.RankItem;
+import com.library.bigscreen.model.dto.ReaderBorrowRankItem;
 import com.library.bigscreen.model.dto.TrendPoint;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -42,17 +43,31 @@ public class MockLibraryMetricsCollector implements LibraryMetricsCollector {
                         new TrendPoint("05-12", 1568)
                 ),
                 List.of(
-                        new RankItem("数据结构", 325),
-                        new RankItem("算法导论", 289),
-                        new RankItem("百年孤独", 264),
-                        new RankItem("三体", 251),
-                        new RankItem("人类简史", 233)
+                        new RankItem("\u6570\u636e\u7ed3\u6784", 325),
+                        new RankItem("\u7b97\u6cd5\u5bfc\u8bba", 289),
+                        new RankItem("\u767e\u5e74\u5b64\u72ec", 264),
+                        new RankItem("\u4e09\u4f53", 251),
+                        new RankItem("\u4eba\u7c7b\u7b80\u53f2", 233)
                 ),
                 List.of(
-                        new DistributionItem("中文图书", 865000),
-                        new DistributionItem("外文图书", 142300),
-                        new DistributionItem("中文期刊", 204500),
-                        new DistributionItem("外文期刊", 7545)
+                        new ReaderBorrowRankItem("\u5f20\u654f", "\u8ba1\u7b97\u673a\u5b66\u9662", 18),
+                        new ReaderBorrowRankItem("\u674e\u6668", "\u7ecf\u6d4e\u7ba1\u7406\u5b66\u9662", 16),
+                        new ReaderBorrowRankItem("\u738b\u857e", "\u56fe\u4e66\u9986", 15),
+                        new ReaderBorrowRankItem("\u5218\u6d0b", "\u5916\u56fd\u8bed\u5b66\u9662", 14),
+                        new ReaderBorrowRankItem("\u9648\u66e6", "\u4fe1\u606f\u5de5\u7a0b\u5b66\u9662", 13)
+                ),
+                List.of(
+                        new ReaderBorrowRankItem("\u5f20\u654f", "\u8ba1\u7b97\u673a\u5b66\u9662", 52),
+                        new ReaderBorrowRankItem("\u674e\u6668", "\u7ecf\u6d4e\u7ba1\u7406\u5b66\u9662", 48),
+                        new ReaderBorrowRankItem("\u5218\u6d0b", "\u5916\u56fd\u8bed\u5b66\u9662", 45),
+                        new ReaderBorrowRankItem("\u738b\u857e", "\u56fe\u4e66\u9986", 44),
+                        new ReaderBorrowRankItem("\u9648\u66e6", "\u4fe1\u606f\u5de5\u7a0b\u5b66\u9662", 41)
+                ),
+                List.of(
+                        new DistributionItem("\u4e2d\u6587\u56fe\u4e66", 865000),
+                        new DistributionItem("\u5916\u6587\u56fe\u4e66", 142300),
+                        new DistributionItem("\u4e2d\u6587\u671f\u520a", 204500),
+                        new DistributionItem("\u5916\u6587\u671f\u520a", 7545)
                 ),
                 now
         );

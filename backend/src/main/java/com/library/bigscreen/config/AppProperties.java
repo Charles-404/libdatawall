@@ -38,7 +38,7 @@ public class AppProperties {
     }
 
     public static class Collector {
-        private boolean useMockData = true;
+        private boolean useMockData = false;
         private String timezone = "Asia/Shanghai";
 
         public boolean isUseMockData() {

@@ -1,12 +1,12 @@
 spring:
   datasource:
-    url: jdbc:oracle:thin:@//192.168.10.14:1521/gdlisnet
+    url: jdbc:oracle:thin:@//192.168.2.99:1521/gdlisnet
     username: gdlisnet
     password: Gdlisnet
     driver-class-name: oracle.jdbc.OracleDriver
   data:
     redis:
-      host: 127.0.0.1
+      host: 192.168.2.100
       port: 6379
       timeout: 3s
 
@@ -15,5 +15,5 @@ app:
     cache-key: screen:home:all
     cache-ttl-seconds: 300
   collector:
-    use-mock-data: true
+    use-mock-data: false
     timezone: Asia/Shanghai

@@ -11,6 +11,8 @@ public record CollectedLibraryMetrics(
         long todayVisitorCount,
         List<TrendPoint> borrowTrend,
         List<RankItem> topBooks,
+        List<ReaderBorrowRankItem> weeklyReaderBorrowRanking,
+        List<ReaderBorrowRankItem> monthlyReaderBorrowRanking,
         List<DistributionItem> collectionDistribution,
         LocalDateTime collectedAt
 ) {

@@ -4,9 +4,10 @@ import com.library.bigscreen.config.AppProperties;
 import com.library.bigscreen.model.dto.CollectedLibraryMetrics;
 import com.library.bigscreen.model.dto.DistributionItem;
 import com.library.bigscreen.model.dto.RankItem;
+import com.library.bigscreen.model.dto.ReaderBorrowRankItem;
 import com.library.bigscreen.model.dto.TrendPoint;
-import java.time.LocalDateTime;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -15,7 +16,9 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -23,59 +26,100 @@ import org.springframework.stereotype.Component;
 public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector {
 
     private static final Logger log = LoggerFactory.getLogger(OracleApiLibraryMetricsCollector.class);
+
     private static final String READER_COUNT_SQL = """
-            SELECT COUNT(借书证号)
-            FROM 读者库
-            WHERE "挂失注销" IS NULL
+            SELECT COUNT(\u501f\u4e66\u8bc1\u53f7)
+            FROM \u8bfb\u8005\u5e93
+            WHERE "\u6302\u5931\u6ce8\u9500" IS NULL
             """;
+
     private static final String TODAY_BORROW_COUNT_SQL = """
             SELECT COUNT(*)
-            FROM 流通日志
-            WHERE 外借时间 >= TRUNC(SYSDATE)
+            FROM \u6d41\u901a\u65e5\u5fd7
+            WHERE \u5916\u501f\u65f6\u95f4 >= TRUNC(SYSDATE)
             """;
+
     private static final String MONTHLY_BORROW_COUNT_SQL = """
             SELECT COUNT(*)
-            FROM 流通日志
-            WHERE 外借时间 >= TRUNC(SYSDATE, 'MM')
-              AND 外借时间 < ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)
+            FROM \u6d41\u901a\u65e5\u5fd7
+            WHERE \u5916\u501f\u65f6\u95f4 >= TRUNC(SYSDATE, 'MM')
+              AND \u5916\u501f\u65f6\u95f4 < ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)
             """;
+
     private static final String BORROW_TREND_SQL = """
-            SELECT TO_CHAR(TRUNC(外借时间), 'MM-DD') AS stat_day,
+            SELECT TO_CHAR(TRUNC(\u5916\u501f\u65f6\u95f4), 'MM-DD') AS stat_day,
                    COUNT(*) AS borrow_count
-            FROM 流通日志
-            WHERE 外借时间 >= TRUNC(SYSDATE) - 6
-              AND 外借时间 < TRUNC(SYSDATE) + 1
-            GROUP BY TRUNC(外借时间)
-            ORDER BY TRUNC(外借时间)
+            FROM \u6d41\u901a\u65e5\u5fd7
+            WHERE \u5916\u501f\u65f6\u95f4 >= TRUNC(SYSDATE) - 6
+              AND \u5916\u501f\u65f6\u95f4 < TRUNC(SYSDATE) + 1
+            GROUP BY TRUNC(\u5916\u501f\u65f6\u95f4)
+            ORDER BY TRUNC(\u5916\u501f\u65f6\u95f4)
             """;
+
     private static final String TOP_BOOKS_SQL = """
             SELECT *
             FROM (
-                SELECT NVL(s.题名, '未知题名') AS title,
+                SELECT NVL(s.\u9898\u540d, '\u672a\u77e5\u9898\u540d') AS title,
                        COUNT(*) AS borrow_count
-                FROM 流通日志 l
-                LEFT JOIN 馆藏典藏库 d
-                  ON l.登录号 = d.登录号
-                LEFT JOIN 馆藏书目库 s
-                  ON d.主键码 = s.主键码
-                WHERE l.外借时间 >= TRUNC(SYSDATE, 'MM')
-                  AND l.外借时间 < ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)
-                GROUP BY NVL(s.题名, '未知题名')
+                FROM \u6d41\u901a\u65e5\u5fd7 l
+                LEFT JOIN \u9986\u85cf\u5178\u85cf\u5e93 d
+                  ON l.\u767b\u5f55\u53f7 = d.\u767b\u5f55\u53f7
+                LEFT JOIN \u9986\u85cf\u4e66\u76ee\u5e93 s
+                  ON d.\u4e3b\u952e\u7801 = s.\u4e3b\u952e\u7801
+                WHERE l.\u5916\u501f\u65f6\u95f4 >= TRUNC(SYSDATE, 'MM')
+                  AND l.\u5916\u501f\u65f6\u95f4 < ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)
+                GROUP BY NVL(s.\u9898\u540d, '\u672a\u77e5\u9898\u540d')
                 ORDER BY COUNT(*) DESC
             )
             WHERE ROWNUM <= 10
             """;
+
+    private static final String WEEKLY_READER_BORROW_RANKING_SQL = """
+            SELECT *
+            FROM (
+                SELECT NVL(r.\u59d3\u540d, '\u672a\u77e5\u8bfb\u8005') AS reader_name,
+                       NVL(r.\u5355\u4f4d, '\u672a\u77e5\u5355\u4f4d') AS unit_name,
+                       COUNT(*) AS borrow_count
+                FROM \u6d41\u901a\u65e5\u5fd7 l
+                LEFT JOIN \u8bfb\u8005\u5e93 r
+                  ON l.\u8bfb\u8005\u6761\u7801 = r.\u8bfb\u8005\u6761\u7801
+                WHERE l.\u5916\u501f\u65f6\u95f4 >= TRUNC(SYSDATE) - 6
+                  AND l.\u5916\u501f\u65f6\u95f4 < TRUNC(SYSDATE) + 1
+                GROUP BY NVL(r.\u59d3\u540d, '\u672a\u77e5\u8bfb\u8005'), NVL(r.\u5355\u4f4d, '\u672a\u77e5\u5355\u4f4d')
+                ORDER BY COUNT(*) DESC, NVL(r.\u59d3\u540d, '\u672a\u77e5\u8bfb\u8005')
+            )
+            WHERE ROWNUM <= 10
+            """;
+
+    private static final String MONTHLY_READER_BORROW_RANKING_SQL = """
+            SELECT *
+            FROM (
+                SELECT NVL(r.\u59d3\u540d, '\u672a\u77e5\u8bfb\u8005') AS reader_name,
+                       NVL(r.\u5355\u4f4d, '\u672a\u77e5\u5355\u4f4d') AS unit_name,
+                       COUNT(*) AS borrow_count
+                FROM \u6d41\u901a\u65e5\u5fd7 l
+                LEFT JOIN \u8bfb\u8005\u5e93 r
+                  ON l.\u8bfb\u8005\u6761\u7801 = r.\u8bfb\u8005\u6761\u7801
+                WHERE l.\u5916\u501f\u65f6\u95f4 >= TRUNC(SYSDATE, 'MM')
+                  AND l.\u5916\u501f\u65f6\u95f4 < ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)
+                GROUP BY NVL(r.\u59d3\u540d, '\u672a\u77e5\u8bfb\u8005'), NVL(r.\u5355\u4f4d, '\u672a\u77e5\u5355\u4f4d')
+                ORDER BY COUNT(*) DESC, NVL(r.\u59d3\u540d, '\u672a\u77e5\u8bfb\u8005')
+            )
+            WHERE ROWNUM <= 10
+            """;
+
     private static final String COLLECTION_COUNT_SQL = """
             SELECT COUNT(*)
-            FROM 馆藏典藏库
-            WHERE 状态 = 'G'
-              AND 库键码 = ?
+            FROM \u9986\u85cf\u5178\u85cf\u5e93
+            WHERE \u72b6\u6001 = 'G'
+              AND \u5e93\u952e\u7801 = ?
             """;
+
     private static final List<CollectionCategory> COLLECTION_CATEGORIES = List.of(
-            new CollectionCategory("1", "中文图书"),
-            new CollectionCategory("2", "外文图书"),
-            new CollectionCategory("3", "中文期刊"),
-            new CollectionCategory("4", "外文期刊")
+            new CollectionCategory("1", "\u4e2d\u6587\u56fe\u4e66"),
+            new CollectionCategory("2", "\u5916\u6587\u56fe\u4e66"),
+            new CollectionCategory("3", "\u4e2d\u6587\u671f\u520a"),
+            new CollectionCategory("4", "\u5916\u6587\u671f\u520a")
     );
 
     private final JdbcTemplate jdbcTemplate;
@@ -98,7 +142,14 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
         long monthlyBorrowCount = queryForLong(MONTHLY_BORROW_COUNT_SQL);
         List<TrendPoint> borrowTrend = queryBorrowTrend();
         List<RankItem> topBooks = queryTopBooks();
-
+        List<ReaderBorrowRankItem> weeklyReaderBorrowRanking = queryReaderBorrowRankingSafely(
+                "weeklyReaderBorrowRanking",
+                WEEKLY_READER_BORROW_RANKING_SQL
+        );
+        List<ReaderBorrowRankItem> monthlyReaderBorrowRanking = queryReaderBorrowRankingSafely(
+                "monthlyReaderBorrowRanking",
+                MONTHLY_READER_BORROW_RANKING_SQL
+        );
         long todayVisitorCount = fetchTodayVisitorCountFromApi();
 
         return new CollectedLibraryMetrics(
@@ -109,6 +160,8 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
                 todayVisitorCount,
                 borrowTrend,
                 topBooks,
+                weeklyReaderBorrowRanking,
+                monthlyReaderBorrowRanking,
                 collectionDistribution,
                 now
         );
@@ -116,6 +169,11 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
 
     private long queryForLong(String sql) {
         Long result = jdbcTemplate.queryForObject(sql, Long.class);
+        return result == null ? 0L : result;
+    }
+
+    private long queryForLong(String sql, Object... args) {
+        Long result = jdbcTemplate.queryForObject(sql, Long.class, args);
         return result == null ? 0L : result;
     }
 
@@ -133,16 +191,10 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
         return distribution;
     }
 
-    private long queryForLong(String sql, Object... args) {
-        Long result = jdbcTemplate.queryForObject(sql, Long.class, args);
-        return result == null ? 0L : result;
-    }
-
     private List<TrendPoint> queryBorrowTrend() {
         Map<String, Long> countByDay = new HashMap<>();
-        jdbcTemplate.query(BORROW_TREND_SQL, resultSet -> {
-            countByDay.put(resultSet.getString("stat_day"), resultSet.getLong("borrow_count"));
-        });
+        jdbcTemplate.query(BORROW_TREND_SQL, (RowCallbackHandler) resultSet ->
+                countByDay.put(resultSet.getString("stat_day"), resultSet.getLong("borrow_count")));
 
         List<TrendPoint> trendPoints = new ArrayList<>();
         LocalDate today = LocalDate.now(ZoneId.of(appProperties.getCollector().getTimezone()));
@@ -162,6 +214,26 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
                         resultSet.getLong("borrow_count")
                 )
         );
+    }
+
+    private List<ReaderBorrowRankItem> queryReaderBorrowRanking(String sql) {
+        return jdbcTemplate.query(
+                sql,
+                (resultSet, rowNum) -> new ReaderBorrowRankItem(
+                        resultSet.getString("reader_name"),
+                        resultSet.getString("unit_name"),
+                        resultSet.getLong("borrow_count")
+                )
+        );
+    }
+
+    private List<ReaderBorrowRankItem> queryReaderBorrowRankingSafely(String rankingType, String sql) {
+        try {
+            return queryReaderBorrowRanking(sql);
+        } catch (DataAccessException exception) {
+            log.warn("Failed to query {} from Oracle, fallback to empty list: {}", rankingType, exception.getMessage());
+            return List.of();
+        }
     }
 
     private record CollectionCategory(String code, String name) {

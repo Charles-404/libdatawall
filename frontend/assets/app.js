@@ -31,10 +31,18 @@ function fitScreen() {
     screenFrame.style.transform = `scale(${scale})`;
 }
 
+function normalizeDateTimeValue(value) {
+    if (Array.isArray(value) && value.length >= 6) {
+        const [year, month, day, hour, minute, second] = value;
+        return new Date(year, month - 1, day, hour, minute, second);
+    }
+    return new Date(value);
+}
+
 function formatDateTime(value) {
     if (!value) return "--";
-    const date = new Date(value);
-    if (Number.isNaN(date.getTime())) return value;
+    const date = normalizeDateTimeValue(value);
+    if (Number.isNaN(date.getTime())) return String(value);
     return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")} ${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}:${String(date.getSeconds()).padStart(2, "0")}`;
 }
 
@@ -105,11 +113,13 @@ function renderSpotlight(topBooks, overviewCards, activeIndex = 0) {
     const collectionCard = overviewCards.find((card) => card.metricCode === "collectionCount");
     const readerCard = overviewCards.find((card) => card.metricCode === "readerCount");
     const monthlyBorrowCard = overviewCards.find((card) => card.metricCode === "monthlyBorrowCount");
+
     spotlightRank.textContent = `TOP ${String(activeIndex + 1).padStart(2, "0")}`;
     spotlightBookName.textContent = featured.name;
     spotlightHeadline.textContent = featured.name;
     spotlightBookCount.textContent = `${featured.value} 次借阅`;
     renderSpotlightPagination(topBooks.length, activeIndex);
+
     spotlightMetrics.innerHTML = [
         { label: "本期借阅", value: `${featured.value} 次` },
         { label: "馆藏总量", value: `${collectionCard?.value || "--"} ${collectionCard?.unit || ""}`.trim() },
@@ -120,7 +130,9 @@ function renderSpotlight(topBooks, overviewCards, activeIndex = 0) {
             <strong>${item.value}</strong>
         </article>
     `).join("");
-    spotlightSummary.textContent = `《${featured.name}》当前位列本期借阅排行第 ${activeIndex + 1} 位，服务读者规模 ${readerCard?.value || "--"} ${readerCard?.unit || ""}。该模块适合在大屏首屏中承担“内容焦点”角色，帮助观众快速理解当前最活跃的馆藏资源。`;
+
+    spotlightSummary.textContent =
+        `《${featured.name}》当前位列本期借阅排行第 ${activeIndex + 1} 位，服务读者规模 ${readerCard?.value || "--"} ${readerCard?.unit || ""}。该模块适合在大屏首屏中承担内容焦点角色，帮助观众快速理解当前最活跃的馆藏资源。`;
 }
 
 function triggerSpotlightAnimation() {

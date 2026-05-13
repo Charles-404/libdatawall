@@ -17,7 +17,7 @@
 
 1. 安装 `JDK 17`
 2. 安装 `Maven 3.9+`
-3. 按需修改 [`application-dev.yml`](/Users/charles/Documents/New%20project/backend/src/main/resources/application-dev.yml)
+3. 按需修改 `backend/src/main/resources/application-dev.yml`
 
 ## 配置说明
 
@@ -40,11 +40,17 @@
 - `GET /api/screen/collection/distribution`
   返回馆藏分类分布
 
+- `GET /api/screen/collection/category-stats`
+  返回馆藏分类统计（`/collection/distribution` 的语义化别名）
+
 - `GET /api/screen/borrow/trend`
   返回借阅趋势数据
 
 - `GET /api/screen/borrow/top-books`
   返回热门图书排行
+
+- `GET /api/screen/borrow/ranking`
+  返回借阅排行（`/borrow/top-books` 的语义化别名）
 
 - `GET /api/screen/refresh?force=true`
   强制刷新首页缓存
@@ -58,7 +64,7 @@
 - `GET /api/admin/tasks`
   返回 MVP 阶段内置任务配置
 
-## 下一步推荐
+## 下一步建议
 
 1. 将 `OracleApiLibraryMetricsCollector` 中的 SQL 改为真实馆藏、借阅、读者统计语句
 2. 将 `fetchTodayVisitorCountFromApi()` 改为真实门禁或人流接口调用
@@ -89,7 +95,7 @@ where 状态 = 'G'
 
 MVP 阶段建议先建下面 3 张表，对应 SQL 在：
 
-- [mvp-schema.sql](/Users/charles/Documents/New%20project/backend/docs/sql/mvp-schema.sql)
+- `backend/docs/sql/mvp-schema.sql`
 
 包含：
 

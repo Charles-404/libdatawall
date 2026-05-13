@@ -4,8 +4,10 @@ import com.library.bigscreen.common.ApiResponse;
 import com.library.bigscreen.model.vo.ChartPointVO;
 import com.library.bigscreen.model.vo.HomeScreenVO;
 import com.library.bigscreen.model.vo.OverviewCardVO;
+import com.library.bigscreen.model.vo.ReaderBorrowRankVO;
 import com.library.bigscreen.service.HomeScreenService;
 import java.util.List;
+import java.util.Locale;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -42,6 +44,11 @@ public class ScreenController {
         return ApiResponse.success(homeScreenService.getHomeScreen().collectionDistribution());
     }
 
+    @GetMapping("/collection/category-stats")
+    public ApiResponse<List<ChartPointVO>> collectionCategoryStats() {
+        return ApiResponse.success(homeScreenService.getHomeScreen().collectionDistribution());
+    }
+
     @GetMapping("/borrow/trend")
     public ApiResponse<List<ChartPointVO>> borrowTrend() {
         return ApiResponse.success(homeScreenService.getHomeScreen().borrowTrend());
@@ -50,5 +57,32 @@ public class ScreenController {
     @GetMapping("/borrow/top-books")
     public ApiResponse<List<ChartPointVO>> topBooks() {
         return ApiResponse.success(homeScreenService.getHomeScreen().topBooks());
+    }
+
+    @GetMapping("/borrow/ranking")
+    public ApiResponse<List<ChartPointVO>> borrowRanking() {
+        return ApiResponse.success(homeScreenService.getHomeScreen().topBooks());
+    }
+
+    @GetMapping("/borrow/readers-ranking")
+    public ApiResponse<List<ReaderBorrowRankVO>> readerBorrowRanking(
+            @RequestParam(defaultValue = "month") String period
+    ) {
+        HomeScreenVO homeScreen = homeScreenService.getHomeScreen();
+        String normalizedPeriod = period.toLowerCase(Locale.ROOT);
+        if ("week".equals(normalizedPeriod)) {
+            return ApiResponse.success(homeScreen.weeklyReaderBorrowRanking());
+        }
+        return ApiResponse.success(homeScreen.monthlyReaderBorrowRanking());
+    }
+
+    @GetMapping("/borrow/readers-ranking/weekly")
+    public ApiResponse<List<ReaderBorrowRankVO>> weeklyReaderBorrowRanking() {
+        return ApiResponse.success(homeScreenService.getHomeScreen().weeklyReaderBorrowRanking());
+    }
+
+    @GetMapping("/borrow/readers-ranking/monthly")
+    public ApiResponse<List<ReaderBorrowRankVO>> monthlyReaderBorrowRanking() {
+        return ApiResponse.success(homeScreenService.getHomeScreen().monthlyReaderBorrowRanking());
     }
 }

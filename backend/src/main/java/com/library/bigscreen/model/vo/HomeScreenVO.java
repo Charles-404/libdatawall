@@ -7,6 +7,8 @@ public record HomeScreenVO(
         List<OverviewCardVO> overviewCards,
         List<ChartPointVO> borrowTrend,
         List<ChartPointVO> topBooks,
+        List<ReaderBorrowRankVO> weeklyReaderBorrowRanking,
+        List<ReaderBorrowRankVO> monthlyReaderBorrowRanking,
         List<ChartPointVO> collectionDistribution,
         LocalDateTime lastUpdatedAt
 ) {
