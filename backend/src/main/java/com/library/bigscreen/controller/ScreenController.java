@@ -64,6 +64,16 @@ public class ScreenController {
         return ApiResponse.success(homeScreenService.getHomeScreen().topBooks());
     }
 
+    @GetMapping("/borrow/today-return")
+    public ApiResponse<OverviewCardVO> todayReturn() {
+        return ApiResponse.success(
+                homeScreenService.getHomeScreen().overviewCards().stream()
+                        .filter(card -> "todayReturnCount".equals(card.metricCode()))
+                        .findFirst()
+                        .orElse(new OverviewCardVO("todayReturnCount", "\u4eca\u65e5\u5f52\u8fd8", "0", "\u6b21"))
+        );
+    }
+
     @GetMapping("/borrow/readers-ranking")
     public ApiResponse<List<ReaderBorrowRankVO>> readerBorrowRanking(
             @RequestParam(defaultValue = "month") String period

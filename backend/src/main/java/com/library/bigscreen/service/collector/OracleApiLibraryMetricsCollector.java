@@ -37,6 +37,7 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
             SELECT COUNT(*)
             FROM \u6d41\u901a\u65e5\u5fd7
             WHERE \u5916\u501f\u65f6\u95f4 >= TRUNC(SYSDATE)
+              AND \u64cd\u4f5c\u7c7b\u578b IN ('J', 'X')
             """;
 
     private static final String MONTHLY_BORROW_COUNT_SQL = """
@@ -44,6 +45,14 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
             FROM \u6d41\u901a\u65e5\u5fd7
             WHERE \u5916\u501f\u65f6\u95f4 >= TRUNC(SYSDATE, 'MM')
               AND \u5916\u501f\u65f6\u95f4 < ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)
+              AND \u64cd\u4f5c\u7c7b\u578b IN ('J', 'X')
+            """;
+
+    private static final String TODAY_RETURN_COUNT_SQL = """
+            SELECT COUNT(*)
+            FROM \u6d41\u901a\u65e5\u5fd7
+            WHERE \u5904\u7406\u65f6\u95f4 >= TRUNC(SYSDATE)
+              AND \u64cd\u4f5c\u7c7b\u578b = 'H'
             """;
 
     private static final String BORROW_TREND_SQL = """
@@ -52,14 +61,28 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
             FROM \u6d41\u901a\u65e5\u5fd7
             WHERE \u5916\u501f\u65f6\u95f4 >= TRUNC(SYSDATE) - 6
               AND \u5916\u501f\u65f6\u95f4 < TRUNC(SYSDATE) + 1
+              AND \u64cd\u4f5c\u7c7b\u578b IN ('J', 'X')
             GROUP BY TRUNC(\u5916\u501f\u65f6\u95f4)
             ORDER BY TRUNC(\u5916\u501f\u65f6\u95f4)
+            """;
+
+    private static final String RETURN_TREND_SQL = """
+            SELECT TO_CHAR(TRUNC(\u5904\u7406\u65f6\u95f4), 'MM-DD') AS stat_day,
+                   COUNT(*) AS return_count
+            FROM \u6d41\u901a\u65e5\u5fd7
+            WHERE \u5904\u7406\u65f6\u95f4 >= TRUNC(SYSDATE) - 6
+              AND \u5904\u7406\u65f6\u95f4 < TRUNC(SYSDATE) + 1
+              AND \u64cd\u4f5c\u7c7b\u578b = 'H'
+            GROUP BY TRUNC(\u5904\u7406\u65f6\u95f4)
+            ORDER BY TRUNC(\u5904\u7406\u65f6\u95f4)
             """;
 
     private static final String TOP_BOOKS_SQL = """
             SELECT *
             FROM (
                 SELECT NVL(s.\u9898\u540d, '\u672a\u77e5\u9898\u540d') AS title,
+                       NVL(s.\u8d23\u4efb\u8005, '\u672a\u77e5\u4f5c\u8005') AS author,
+                       NVL(s.\u51fa\u7248\u8005, '\u672a\u77e5\u51fa\u7248\u793e') AS publisher,
                        COUNT(*) AS borrow_count
                 FROM \u6d41\u901a\u65e5\u5fd7 l
                 LEFT JOIN \u9986\u85cf\u5178\u85cf\u5e93 d
@@ -68,7 +91,11 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
                   ON d.\u4e3b\u952e\u7801 = s.\u4e3b\u952e\u7801
                 WHERE l.\u5916\u501f\u65f6\u95f4 >= TRUNC(SYSDATE, 'MM')
                   AND l.\u5916\u501f\u65f6\u95f4 < ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)
-                GROUP BY NVL(s.\u9898\u540d, '\u672a\u77e5\u9898\u540d')
+                  AND l.\u64cd\u4f5c\u7c7b\u578b IN ('J', 'X')
+                GROUP BY
+                    NVL(s.\u9898\u540d, '\u672a\u77e5\u9898\u540d'),
+                    NVL(s.\u8d23\u4efb\u8005, '\u672a\u77e5\u4f5c\u8005'),
+                    NVL(s.\u51fa\u7248\u8005, '\u672a\u77e5\u51fa\u7248\u793e')
                 ORDER BY COUNT(*) DESC
             )
             WHERE ROWNUM <= 10
@@ -85,6 +112,7 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
                   ON l.\u8bfb\u8005\u6761\u7801 = r.\u8bfb\u8005\u6761\u7801
                 WHERE l.\u5916\u501f\u65f6\u95f4 >= TRUNC(SYSDATE) - 6
                   AND l.\u5916\u501f\u65f6\u95f4 < TRUNC(SYSDATE) + 1
+                  AND l.\u64cd\u4f5c\u7c7b\u578b IN ('J', 'X')
                 GROUP BY NVL(r.\u59d3\u540d, '\u672a\u77e5\u8bfb\u8005'), NVL(r.\u5355\u4f4d, '\u672a\u77e5\u5355\u4f4d')
                 ORDER BY COUNT(*) DESC, NVL(r.\u59d3\u540d, '\u672a\u77e5\u8bfb\u8005')
             )
@@ -102,6 +130,7 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
                   ON l.\u8bfb\u8005\u6761\u7801 = r.\u8bfb\u8005\u6761\u7801
                 WHERE l.\u5916\u501f\u65f6\u95f4 >= TRUNC(SYSDATE, 'MM')
                   AND l.\u5916\u501f\u65f6\u95f4 < ADD_MONTHS(TRUNC(SYSDATE, 'MM'), 1)
+                  AND l.\u64cd\u4f5c\u7c7b\u578b IN ('J', 'X')
                 GROUP BY NVL(r.\u59d3\u540d, '\u672a\u77e5\u8bfb\u8005'), NVL(r.\u5355\u4f4d, '\u672a\u77e5\u5355\u4f4d')
                 ORDER BY COUNT(*) DESC, NVL(r.\u59d3\u540d, '\u672a\u77e5\u8bfb\u8005')
             )
@@ -139,8 +168,10 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
         long collectionCount = collectionDistribution.stream().mapToLong(DistributionItem::value).sum();
         long readerCount = queryForLong(READER_COUNT_SQL);
         long todayBorrowCount = queryForLong(TODAY_BORROW_COUNT_SQL);
+        long todayReturnCount = queryForLong(TODAY_RETURN_COUNT_SQL);
         long monthlyBorrowCount = queryForLong(MONTHLY_BORROW_COUNT_SQL);
         List<TrendPoint> borrowTrend = queryBorrowTrend();
+        List<TrendPoint> returnTrend = queryReturnTrend();
         List<RankItem> topBooks = queryTopBooks();
         List<ReaderBorrowRankItem> weeklyReaderBorrowRanking = queryReaderBorrowRankingSafely(
                 "weeklyReaderBorrowRanking",
@@ -156,9 +187,11 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
                 collectionCount,
                 readerCount,
                 todayBorrowCount,
+                todayReturnCount,
                 monthlyBorrowCount,
                 todayVisitorCount,
                 borrowTrend,
+                returnTrend,
                 topBooks,
                 weeklyReaderBorrowRanking,
                 monthlyReaderBorrowRanking,
@@ -206,12 +239,29 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
         return trendPoints;
     }
 
+    private List<TrendPoint> queryReturnTrend() {
+        Map<String, Long> countByDay = new HashMap<>();
+        jdbcTemplate.query(RETURN_TREND_SQL, (RowCallbackHandler) resultSet ->
+                countByDay.put(resultSet.getString("stat_day"), resultSet.getLong("return_count")));
+
+        List<TrendPoint> trendPoints = new ArrayList<>();
+        LocalDate today = LocalDate.now(ZoneId.of(appProperties.getCollector().getTimezone()));
+        for (int offset = 6; offset >= 0; offset--) {
+            LocalDate day = today.minusDays(offset);
+            String label = String.format("%02d-%02d", day.getMonthValue(), day.getDayOfMonth());
+            trendPoints.add(new TrendPoint(label, countByDay.getOrDefault(label, 0L)));
+        }
+        return trendPoints;
+    }
+
     private List<RankItem> queryTopBooks() {
         return jdbcTemplate.query(
                 TOP_BOOKS_SQL,
                 (resultSet, rowNum) -> new RankItem(
                         resultSet.getString("title"),
-                        resultSet.getLong("borrow_count")
+                        resultSet.getLong("borrow_count"),
+                        resultSet.getString("author"),
+                        resultSet.getString("publisher")
                 )
         );
     }

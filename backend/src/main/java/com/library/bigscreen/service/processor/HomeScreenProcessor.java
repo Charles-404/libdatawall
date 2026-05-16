@@ -23,10 +23,12 @@ public class HomeScreenProcessor {
                         new OverviewCardVO("collectionCount", "\u9986\u85cf\u603b\u91cf", format(metrics.collectionCount()), "\u518c"),
                         new OverviewCardVO("readerCount", "\u8bfb\u8005\u603b\u6570", format(metrics.readerCount()), "\u4eba"),
                         new OverviewCardVO("todayBorrowCount", "\u4eca\u65e5\u501f\u9605", format(metrics.todayBorrowCount()), "\u6b21"),
+                        new OverviewCardVO("todayReturnCount", "\u4eca\u65e5\u5f52\u8fd8", format(metrics.todayReturnCount()), "\u6b21"),
                         new OverviewCardVO("monthlyBorrowCount", "\u672c\u6708\u501f\u9605", format(metrics.monthlyBorrowCount()), "\u6b21"),
                         new OverviewCardVO("todayVisitorCount", "\u4eca\u65e5\u5230\u9986", format(metrics.todayVisitorCount()), "\u4eba")
                 ),
                 metrics.borrowTrend().stream().map(this::toChartPoint).toList(),
+                metrics.returnTrend().stream().map(this::toChartPoint).toList(),
                 metrics.topBooks().stream().map(this::toChartPoint).toList(),
                 metrics.weeklyReaderBorrowRanking().stream().map(this::toReaderBorrowRank).toList(),
                 metrics.monthlyReaderBorrowRanking().stream().map(this::toReaderBorrowRank).toList(),
@@ -40,7 +42,7 @@ public class HomeScreenProcessor {
     }
 
     private ChartPointVO toChartPoint(RankItem item) {
-        return new ChartPointVO(item.name(), item.value());
+        return new ChartPointVO(item.name(), item.value(), item.author(), item.publisher());
     }
 
     private ChartPointVO toChartPoint(DistributionItem item) {

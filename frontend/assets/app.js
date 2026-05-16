@@ -8,7 +8,6 @@ const lastUpdated = document.getElementById("lastUpdated");
 const clockText = document.getElementById("clockText");
 const spotlightBookName = document.getElementById("spotlightBookName");
 const spotlightBookCount = document.getElementById("spotlightBookCount");
-const spotlightSummary = document.getElementById("spotlightSummary");
 const spotlightRank = document.getElementById("spotlightRank");
 const spotlightHeadline = document.getElementById("spotlightHeadline");
 const spotlightMetrics = document.getElementById("spotlightMetrics");
@@ -17,6 +16,9 @@ const spotlightPrev = document.getElementById("spotlightPrev");
 const spotlightNext = document.getElementById("spotlightNext");
 const spotlightCover = document.getElementById("spotlightCover");
 const spotlightContent = document.getElementById("spotlightContent");
+const spotlightHeadlineTrack = document.getElementById("spotlightHeadlineTrack");
+const readerRankList = document.getElementById("readerRankList");
+const readerRankSwitch = document.getElementById("readerRankSwitch");
 
 let borrowTrendChart;
 let topBooksChart;
@@ -24,7 +26,13 @@ let collectionChart;
 let spotlightBooks = [];
 let spotlightIndex = 0;
 let spotlightTimerId = null;
-let spotlightOverviewCards = [];
+let readerRankings = { weekly: [], monthly: [] };
+let activeReaderRankPeriod = "weekly";
+let readerRankTimerId = null;
+let overviewBorrowCards = [];
+let overviewBorrowCardIndex = 0;
+let overviewBorrowTimerId = null;
+const TOP_BOOK_LABEL_VISIBLE_CHARS = 7;
 
 function fitScreen() {
     const scale = Math.min(window.innerWidth / 1920, window.innerHeight / 1080);
@@ -74,18 +82,91 @@ async function request(path) {
 
 function renderOverview(cards) {
     overviewGrid.innerHTML = "";
+
+    const todayBorrowCard = cards.find((card) => card.metricCode === "todayBorrowCount");
+    const monthlyBorrowCard = cards.find((card) => card.metricCode === "monthlyBorrowCount");
+    overviewBorrowCards = [todayBorrowCard, monthlyBorrowCard].filter(Boolean);
+    overviewBorrowCardIndex = 0;
+
     cards.forEach((card) => {
+        if (card.metricCode === "monthlyBorrowCount") {
+            return;
+        }
+
+        if (card.metricCode === "todayBorrowCount" && overviewBorrowCards.length) {
+            const item = document.createElement("article");
+            item.className = "overview-card overview-card-rotating";
+            item.innerHTML = `
+                <div class="overview-rotation-head">
+                    <div class="overview-rotation-title" id="overviewBorrowTitle"></div>
+                    <div class="overview-rotation-dots">
+                        ${overviewBorrowCards.map((_, index) => `
+                            <span class="overview-rotation-dot${index === 0 ? " active" : ""}" data-overview-dot="${index}"></span>
+                        `).join("")}
+                    </div>
+                </div>
+                <div class="overview-rotation-body" id="overviewBorrowBody"></div>
+            `;
+            overviewGrid.appendChild(item);
+            renderOverviewBorrowCard(0);
+            restartOverviewBorrowTimer();
+            return;
+        }
+
         const item = document.createElement("article");
         item.className = "overview-card";
         item.innerHTML = `
             <div>
-                <div class="metric-code">${card.metricCode}</div>
                 <div class="metric-name">${card.metricName}</div>
             </div>
             <div class="metric-value">${card.value}<span class="metric-unit">${card.unit}</span></div>
         `;
         overviewGrid.appendChild(item);
     });
+}
+
+function renderOverviewBorrowCard(index) {
+    const container = document.getElementById("overviewBorrowBody");
+    const title = document.getElementById("overviewBorrowTitle");
+    if (!container || !title || !overviewBorrowCards.length) {
+        return;
+    }
+
+    overviewBorrowCardIndex = (index + overviewBorrowCards.length) % overviewBorrowCards.length;
+    const activeCard = overviewBorrowCards[overviewBorrowCardIndex];
+
+    container.classList.remove("is-animating");
+    void container.offsetWidth;
+    container.classList.add("is-animating");
+
+    title.innerHTML = `
+        <div class="metric-name">${activeCard.metricName}</div>
+    `;
+
+    container.innerHTML = `
+        <div class="overview-rotation-copy">
+            <div class="overview-rotation-value">${activeCard.value}<span class="metric-unit">${activeCard.unit}</span></div>
+        </div>
+    `;
+
+    overviewGrid.querySelectorAll("[data-overview-dot]").forEach((dot, dotIndex) => {
+        dot.classList.toggle("active", dotIndex === overviewBorrowCardIndex);
+    });
+}
+
+function restartOverviewBorrowTimer() {
+    if (overviewBorrowTimerId) {
+        window.clearInterval(overviewBorrowTimerId);
+        overviewBorrowTimerId = null;
+    }
+
+    if (overviewBorrowCards.length <= 1) {
+        return;
+    }
+
+    overviewBorrowTimerId = window.setInterval(() => {
+        renderOverviewBorrowCard(overviewBorrowCardIndex + 1);
+    }, 4500);
 }
 
 function renderSpotlightPagination(total, activeIndex) {
@@ -97,42 +178,55 @@ function renderSpotlightPagination(total, activeIndex) {
     }
 }
 
-function renderSpotlight(topBooks, overviewCards, activeIndex = 0) {
+function renderSpotlight(topBooks, activeIndex = 0) {
     const featured = topBooks[activeIndex];
     if (!featured) {
         spotlightRank.textContent = "TOP --";
         spotlightBookName.textContent = "暂无热门图书数据";
-        spotlightHeadline.textContent = "暂无热门图书数据";
+        spotlightHeadlineTrack.textContent = "暂无热门图书数据";
         spotlightBookCount.textContent = "-- 次借阅";
         spotlightMetrics.innerHTML = "";
         spotlightPagination.innerHTML = "";
-        spotlightSummary.textContent = "当前时间范围内暂未统计到热门图书排行，系统会在有流通数据后自动更新。";
+        updateSpotlightHeadlineMarquee();
         return;
     }
 
-    const collectionCard = overviewCards.find((card) => card.metricCode === "collectionCount");
-    const readerCard = overviewCards.find((card) => card.metricCode === "readerCount");
-    const monthlyBorrowCard = overviewCards.find((card) => card.metricCode === "monthlyBorrowCount");
-
     spotlightRank.textContent = `TOP ${String(activeIndex + 1).padStart(2, "0")}`;
     spotlightBookName.textContent = featured.name;
-    spotlightHeadline.textContent = featured.name;
+    spotlightHeadlineTrack.textContent = featured.name;
     spotlightBookCount.textContent = `${featured.value} 次借阅`;
     renderSpotlightPagination(topBooks.length, activeIndex);
 
     spotlightMetrics.innerHTML = [
-        { label: "本期借阅", value: `${featured.value} 次` },
-        { label: "馆藏总量", value: `${collectionCard?.value || "--"} ${collectionCard?.unit || ""}`.trim() },
-        { label: "本月流通", value: `${monthlyBorrowCard?.value || "--"} ${monthlyBorrowCard?.unit || ""}`.trim() }
+        { label: "作者", value: featured.author || "未知作者" },
+        { label: "出版社", value: featured.publisher || "未知出版社" }
     ].map((item) => `
-        <article class="spotlight-metric-card">
+        <article class="spotlight-metric-card spotlight-metric-card-primary">
             <span>${item.label}</span>
             <strong>${item.value}</strong>
         </article>
     `).join("");
 
-    spotlightSummary.textContent =
-        `《${featured.name}》当前位列本期借阅排行第 ${activeIndex + 1} 位，服务读者规模 ${readerCard?.value || "--"} ${readerCard?.unit || ""}。该模块适合在大屏首屏中承担内容焦点角色，帮助观众快速理解当前最活跃的馆藏资源。`;
+    updateSpotlightHeadlineMarquee();
+}
+
+function updateSpotlightHeadlineMarquee() {
+    if (!spotlightHeadline || !spotlightHeadlineTrack) {
+        return;
+    }
+
+    spotlightHeadline.classList.remove("is-marquee");
+    spotlightHeadline.style.removeProperty("--marquee-distance");
+    spotlightHeadline.style.removeProperty("--marquee-duration");
+
+    const overflow = spotlightHeadlineTrack.scrollWidth - spotlightHeadline.clientWidth;
+    if (overflow <= 6) {
+        return;
+    }
+
+    spotlightHeadline.classList.add("is-marquee");
+    spotlightHeadline.style.setProperty("--marquee-distance", `${Math.ceil(overflow + 24)}px`);
+    spotlightHeadline.style.setProperty("--marquee-duration", `${Math.max(8, Math.round((overflow + 24) / 28))}s`);
 }
 
 function triggerSpotlightAnimation() {
@@ -145,11 +239,11 @@ function triggerSpotlightAnimation() {
 
 function updateSpotlight(index, animated = true) {
     if (!spotlightBooks.length) {
-        renderSpotlight([], spotlightOverviewCards, 0);
+        renderSpotlight([], 0);
         return;
     }
     spotlightIndex = (index + spotlightBooks.length) % spotlightBooks.length;
-    renderSpotlight(spotlightBooks, spotlightOverviewCards, spotlightIndex);
+    renderSpotlight(spotlightBooks, spotlightIndex);
     if (animated) {
         triggerSpotlightAnimation();
     }
@@ -170,7 +264,6 @@ function restartSpotlightTimer() {
 
 function startSpotlightRotation(topBooks, overviewCards) {
     spotlightBooks = topBooks.slice(0, 5);
-    spotlightOverviewCards = overviewCards;
     updateSpotlight(0, false);
     restartSpotlightTimer();
 }
@@ -181,14 +274,22 @@ function initCharts() {
     collectionChart = echarts.init(document.getElementById("collectionChart"));
 }
 
-function renderBorrowTrend(data) {
+function renderBorrowTrend(borrowData, returnData = []) {
+    const labels = borrowData.map((item) => item.name);
+    const returnValueMap = new Map(returnData.map((item) => [item.name, item.value]));
+
     borrowTrendChart.setOption({
         animationDuration: 900,
         grid: { left: 40, right: 20, top: 24, bottom: 28 },
         tooltip: { trigger: "axis" },
+        legend: {
+            top: 0,
+            right: 0,
+            textStyle: { color: "#c5d8e8" }
+        },
         xAxis: {
             type: "category",
-            data: data.map((item) => item.name),
+            data: labels,
             axisLine: { lineStyle: { color: "#58738b" } },
             axisLabel: { color: "#c9d8e6" }
         },
@@ -197,25 +298,38 @@ function renderBorrowTrend(data) {
             splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)" } },
             axisLabel: { color: "#9bb5ca" }
         },
-        series: [{
-            type: "line",
-            data: data.map((item) => item.value),
-            smooth: true,
-            symbolSize: 8,
-            lineStyle: { width: 4, color: "#74d3ff" },
-            areaStyle: {
-                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                    { offset: 0, color: "rgba(116,211,255,0.35)" },
-                    { offset: 1, color: "rgba(116,211,255,0.02)" }
-                ])
+        series: [
+            {
+                name: "借阅",
+                type: "line",
+                data: borrowData.map((item) => item.value),
+                smooth: true,
+                symbolSize: 8,
+                lineStyle: { width: 4, color: "#74d3ff" },
+                areaStyle: {
+                    color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+                        { offset: 0, color: "rgba(116,211,255,0.35)" },
+                        { offset: 1, color: "rgba(116,211,255,0.02)" }
+                    ])
+                },
+                itemStyle: { color: "#74d3ff" }
             },
-            itemStyle: { color: "#ffd166" }
-        }]
+            {
+                name: "还书",
+                type: "line",
+                data: labels.map((label) => returnValueMap.get(label) || 0),
+                smooth: true,
+                symbolSize: 7,
+                lineStyle: { width: 3, color: "#ff9f6e" },
+                itemStyle: { color: "#ffd166" }
+            }
+        ]
     });
 }
 
 function renderTopBooks(data) {
     if (!data.length) {
+        renderTopBookLabels([]);
         topBooksChart.setOption({
             title: {
                 text: "暂无排行数据",
@@ -230,9 +344,11 @@ function renderTopBooks(data) {
         return;
     }
 
+    const displayData = data.slice(0, 5).reverse();
+
     topBooksChart.setOption({
         animationDuration: 900,
-        grid: { left: 90, right: 24, top: 16, bottom: 18 },
+        grid: { left: 164, right: 24, top: 16, bottom: 18 },
         tooltip: { trigger: "axis", axisPointer: { type: "shadow" } },
         xAxis: {
             type: "value",
@@ -241,12 +357,14 @@ function renderTopBooks(data) {
         },
         yAxis: {
             type: "category",
-            data: data.map((item) => item.name).reverse(),
-            axisLabel: { color: "#dbe7f3" }
+            data: displayData.map((item) => item.name),
+            axisLabel: { show: false },
+            axisTick: { show: false },
+            axisLine: { show: false }
         },
         series: [{
             type: "bar",
-            data: data.map((item) => item.value).reverse(),
+            data: displayData.map((item) => item.value),
             barWidth: 18,
             itemStyle: {
                 borderRadius: [0, 10, 10, 0],
@@ -257,6 +375,39 @@ function renderTopBooks(data) {
             }
         }]
     });
+    renderTopBookLabels(displayData);
+}
+
+function renderTopBookLabels(data) {
+    const container = document.getElementById("topBooksChart");
+    if (!container) {
+        return;
+    }
+
+    let labelLayer = container.querySelector(".top-books-label-layer");
+    if (!data.length) {
+        labelLayer?.remove();
+        return;
+    }
+
+    if (!labelLayer) {
+        labelLayer = document.createElement("div");
+        labelLayer.className = "top-books-label-layer";
+        container.appendChild(labelLayer);
+    }
+
+    labelLayer.innerHTML = data.map((item, index) => {
+        const title = item.name || "未知题名";
+        const shouldMarquee = title.length > TOP_BOOK_LABEL_VISIBLE_CHARS;
+        const duration = `${Math.max(7, Math.round(title.length * 0.9))}s`;
+        return `
+            <div class="top-books-label-row" style="--label-index:${index};">
+                <div class="top-books-label-viewport${shouldMarquee ? " is-marquee" : ""}" style="--label-duration:${duration};" title="${title}">
+                    <span class="top-books-label-track">${title}</span>
+                </div>
+            </div>
+        `;
+    }).join("");
 }
 
 function renderCollectionDistribution(data) {
@@ -283,7 +434,74 @@ function renderCollectionDistribution(data) {
     });
 }
 
+function formatRankNumber(value) {
+    return new Intl.NumberFormat("zh-CN").format(Number(value) || 0);
+}
+
+function renderReaderBorrowRank(period = activeReaderRankPeriod) {
+    const list = readerRankings[period] || [];
+    activeReaderRankPeriod = period;
+    if (readerRankSwitch) {
+        readerRankSwitch.dataset.period = period;
+    }
+
+    readerRankSwitch?.querySelectorAll(".rank-period-button").forEach((button) => {
+        button.classList.toggle("active", button.dataset.period === period);
+    });
+
+    if (!list.length) {
+        readerRankList.innerHTML = '<div class="reader-rank-empty">当前暂无读者借阅排行数据</div>';
+        return;
+    }
+
+    const maxBorrowCount = Math.max(...list.map((item) => Number(item.borrowCount) || 0), 1);
+    readerRankList.innerHTML = list.slice(0, 6).map((item, index) => {
+        const borrowCount = Number(item.borrowCount) || 0;
+        const fill = Math.max(18, Math.round((borrowCount / maxBorrowCount) * 100));
+        return `
+            <article class="reader-rank-row" style="--rank-fill:${fill}%;">
+                <div class="reader-rank-index">
+                    <span class="reader-rank-badge">${String(index + 1).padStart(2, "0")}</span>
+                </div>
+                <div class="reader-rank-reader">
+                    <strong class="reader-rank-name">${item.readerName || item.displayName || "未知读者"}</strong>
+                    <span class="reader-rank-unit">${item.unitName || "未知单位"}</span>
+                </div>
+                <strong class="reader-rank-value">${formatRankNumber(borrowCount)}</strong>
+            </article>
+        `;
+    }).join("");
+
+    readerRankList.classList.remove("is-switching");
+    void readerRankList.offsetWidth;
+    readerRankList.classList.add("is-switching");
+}
+
+function restartReaderRankTimer() {
+    if (readerRankTimerId) {
+        window.clearInterval(readerRankTimerId);
+        readerRankTimerId = null;
+    }
+    if (!readerRankings.weekly.length && !readerRankings.monthly.length) {
+        return;
+    }
+    readerRankTimerId = window.setInterval(() => {
+        const nextPeriod = activeReaderRankPeriod === "weekly" ? "monthly" : "weekly";
+        renderReaderBorrowRank(nextPeriod);
+    }, 5000);
+}
+
+function startReaderRankRotation(weekly = [], monthly = []) {
+    readerRankings = { weekly, monthly };
+    const initialPeriod = weekly.length ? "weekly" : "monthly";
+    renderReaderBorrowRank(initialPeriod);
+    restartReaderRankTimer();
+}
+
 function renderStatus(status, dbCheck, homeData) {
+    if (!statusList) {
+        return;
+    }
     const items = [
         {
             title: dbCheck.success ? "数据库连接正常" : "数据库连接异常",
@@ -330,14 +548,17 @@ async function loadDashboard(forceRefresh = false) {
             request(forceRefresh ? "/api/screen/refresh?force=true" : "/api/screen/home")
         ]);
 
-        modeLabel.textContent = status.mockMode ? "Mock 数据" : "真实数据";
+        if (modeLabel) {
+            modeLabel.textContent = status.mockMode ? "Mock 数据" : "真实数据";
+        }
         lastUpdated.textContent = formatDateTime(homeData.lastUpdatedAt);
 
         renderOverview(homeData.overviewCards);
         startSpotlightRotation(homeData.topBooks, homeData.overviewCards);
-        renderBorrowTrend(homeData.borrowTrend);
+        renderBorrowTrend(homeData.borrowTrend, homeData.returnTrend);
         renderTopBooks(homeData.topBooks);
         renderCollectionDistribution(homeData.collectionDistribution);
+        startReaderRankRotation(homeData.weeklyReaderBorrowRanking, homeData.monthlyReaderBorrowRanking);
         renderStatus(status, dbCheck, homeData);
     } catch (error) {
         console.error(error);
@@ -350,6 +571,7 @@ window.addEventListener("resize", () => {
     borrowTrendChart?.resize();
     topBooksChart?.resize();
     collectionChart?.resize();
+    updateSpotlightHeadlineMarquee();
 });
 
 refreshButton.addEventListener("click", () => loadDashboard(true));
@@ -360,6 +582,14 @@ spotlightPrev.addEventListener("click", () => {
 spotlightNext.addEventListener("click", () => {
     updateSpotlight(spotlightIndex + 1, true);
     restartSpotlightTimer();
+});
+readerRankSwitch?.addEventListener("click", (event) => {
+    const button = event.target.closest(".rank-period-button");
+    if (!button) {
+        return;
+    }
+    renderReaderBorrowRank(button.dataset.period);
+    restartReaderRankTimer();
 });
 
 fitScreen();

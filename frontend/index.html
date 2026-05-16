@@ -18,10 +18,6 @@
             </div>
             <div class="header-meta">
                 <div class="meta-block">
-                    <span class="meta-label">数据模式</span>
-                    <strong id="modeLabel">初始化中</strong>
-                </div>
-                <div class="meta-block">
                     <span class="meta-label">最后刷新</span>
                     <strong id="lastUpdated">--</strong>
                 </div>
@@ -82,7 +78,6 @@
                         <div class="book-shell">
                             <div class="book-spine"></div>
                             <div class="book-face">
-                                <span class="book-tag">HOT BOOK</span>
                                 <strong id="spotlightBookName">等待加载</strong>
                                 <small id="spotlightBookCount">-- 次借阅</small>
                             </div>
@@ -90,14 +85,11 @@
                     </div>
                     <div class="spotlight-content" id="spotlightContent">
                         <div class="spotlight-title-block">
-                            <p class="spotlight-eyebrow">Featured Title</p>
-                            <h3 id="spotlightHeadline">等待加载</h3>
+                            <p class="spotlight-eyebrow">题名</p>
+                            <h3 id="spotlightHeadline"><span class="spotlight-headline-track" id="spotlightHeadlineTrack">等待加载</span></h3>
                         </div>
                         <div class="spotlight-pagination" id="spotlightPagination"></div>
                         <div class="spotlight-metrics" id="spotlightMetrics"></div>
-                        <div class="spotlight-copy">
-                            <p id="spotlightSummary">系统将根据热门借阅排行自动展示焦点图书。</p>
-                        </div>
                     </div>
                 </div>
             </section>
@@ -107,7 +99,7 @@
                     <h2>热门图书</h2>
                     <span class="panel-hint">当前热门借阅排行</span>
                 </div>
-                <div class="chart-box" id="topBooksChart"></div>
+                <div class="chart-box top-books-box" id="topBooksChart"></div>
             </section>
 
             <section class="panel chart-panel">
@@ -118,12 +110,25 @@
                 <div class="chart-box" id="collectionChart"></div>
             </section>
 
-            <section class="panel status-panel">
+            <section class="panel reader-rank-panel">
                 <div class="panel-title-wrap">
-                    <h2>系统状态</h2>
-                    <span class="panel-hint">采集与接口联调信息</span>
+                    <div>
+                        <h2>读者借阅排行</h2>
+                        <p class="panel-subtitle">按周 / 月轮播展示最活跃读者</p>
+                    </div>
+                    <div class="rank-period-switch" id="readerRankSwitch">
+                        <button class="rank-period-button active" type="button" data-period="weekly">周榜</button>
+                        <button class="rank-period-button" type="button" data-period="monthly">月榜</button>
+                    </div>
                 </div>
-                <div class="status-list" id="statusList"></div>
+                <div class="reader-rank-board">
+                    <div class="reader-rank-head">
+                        <span>排名</span>
+                        <span>读者</span>
+                        <span>借阅次数</span>
+                    </div>
+                    <div class="reader-rank-list" id="readerRankList"></div>
+                </div>
             </section>
         </main>
     </div>
