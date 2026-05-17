@@ -19,10 +19,12 @@ const spotlightContent = document.getElementById("spotlightContent");
 const spotlightHeadlineTrack = document.getElementById("spotlightHeadlineTrack");
 const readerRankList = document.getElementById("readerRankList");
 const readerRankSwitch = document.getElementById("readerRankSwitch");
+const newBooksList = document.getElementById("newBooksList");
 
 let borrowTrendChart;
 let topBooksChart;
 let collectionChart;
+let collectionLocationChart;
 let spotlightBooks = [];
 let spotlightIndex = 0;
 let spotlightTimerId = null;
@@ -272,6 +274,7 @@ function initCharts() {
     borrowTrendChart = echarts.init(document.getElementById("borrowTrendChart"));
     topBooksChart = echarts.init(document.getElementById("topBooksChart"));
     collectionChart = echarts.init(document.getElementById("collectionChart"));
+    collectionLocationChart = echarts.init(document.getElementById("collectionLocationChart"));
 }
 
 function renderBorrowTrend(borrowData, returnData = []) {
@@ -337,8 +340,6 @@ function renderTopBooks(data) {
                 top: "middle",
                 textStyle: { color: "#9bb5ca", fontSize: 18, fontWeight: 400 }
             },
-            xAxis: { show: false },
-            yAxis: { show: false },
             series: []
         }, true);
         return;
@@ -410,32 +411,283 @@ function renderTopBookLabels(data) {
     }).join("");
 }
 
-function renderCollectionDistribution(data) {
-    collectionChart.setOption({
+function formatLegendLabel(name, maxLength = 8) {
+    if (!name) return "--";
+    return name.length > maxLength ? `${name.slice(0, maxLength)}...` : name;
+}
+
+function renderDonutChart(chart, data, options = {}) {
+    const {
+        colors = [],
+        emptyText = "暂无数据",
+        centerTitle = "",
+        tooltipFormatter
+    } = options;
+
+    if (!data.length) {
+        chart.setOption({
+            title: {
+                text: emptyText,
+                left: "center",
+                top: "middle",
+                textStyle: { color: "#9bb5ca", fontSize: 18, fontWeight: 400 }
+            },
+            series: []
+        }, true);
+        return;
+    }
+
+    const total = data.reduce((sum, item) => sum + (Number(item.value) || 0), 0);
+    chart.setOption({
         animationDuration: 900,
-        tooltip: { trigger: "item" },
+        tooltip: {
+            trigger: "item",
+            formatter(params) {
+                if (typeof tooltipFormatter === "function") {
+                    return tooltipFormatter(params);
+                }
+                return `${params.name}<br/>数量：${formatRankNumber(params.value)}`;
+            }
+        },
+        legend: {
+            type: "scroll",
+            bottom: 0,
+            left: "center",
+            icon: "roundRect",
+            itemWidth: 12,
+            itemHeight: 12,
+            pageIconColor: "#74d3ff",
+            pageIconInactiveColor: "rgba(255,255,255,0.28)",
+            pageTextStyle: { color: "#9bb5ca" },
+            textStyle: {
+                color: "#c5d8e8",
+                fontSize: 12
+            },
+            formatter(name) {
+                return formatLegendLabel(name);
+            }
+        },
+        graphic: [
+            {
+                type: "text",
+                left: "center",
+                top: "33%",
+                style: {
+                    text: centerTitle,
+                    fill: "#8faec6",
+                    fontSize: 12,
+                    fontWeight: 500,
+                    textAlign: "center"
+                }
+            },
+            {
+                type: "text",
+                left: "center",
+                top: "42%",
+                style: {
+                    text: formatRankNumber(total),
+                    fill: "#f3f7fb",
+                    fontSize: 24,
+                    fontWeight: 700,
+                    textAlign: "center"
+                }
+            }
+        ],
+        series: [{
+            type: "pie",
+            radius: ["52%", "74%"],
+            center: ["50%", "40%"],
+            avoidLabelOverlap: true,
+            minAngle: 6,
+            label: { show: false },
+            labelLine: { show: false },
+            itemStyle: {
+                borderColor: "#081726",
+                borderWidth: 4
+            },
+            emphasis: {
+                scale: true,
+                scaleSize: 6
+            },
+            data,
+            color: colors
+        }]
+    }, true);
+}
+
+function renderCollectionDistribution(data) {
+    renderDonutChart(collectionChart, data || [], {
+        colors: ["#74d3ff", "#ffc857", "#61d6a0", "#ff8e72"],
+        emptyText: "暂无馆藏分类数据",
+        centerTitle: "分类总量",
+        tooltipFormatter(params) {
+            return `${params.name}<br/>馆藏量：${formatRankNumber(params.value)} 册`;
+        }
+    });
+}
+
+function renderCollectionLocationStats(data) {
+    const displayData = (data || []).slice(0, 6).map((item) => ({
+        name: item.locationName,
+        value: item.collectionCount,
+        departmentName: item.departmentName
+    }));
+
+    if (!displayData.length) {
+        collectionLocationChart.setOption({
+            title: {
+                text: "暂无馆藏地址数据",
+                left: "center",
+                top: "middle",
+                textStyle: { color: "#9bb5ca", fontSize: 18, fontWeight: 400 }
+            },
+            xAxis: { show: false },
+            yAxis: { show: false },
+            series: []
+        }, true);
+        return;
+    }
+
+    collectionLocationChart.setOption({
+        animationDuration: 900,
+        tooltip: {
+            trigger: "item",
+            formatter(params) {
+                const source = params?.data;
+                if (!source) return "";
+                return [
+                    `${source.name}`,
+                    `${source.departmentName || "未匹配部门"}`,
+                    `馆藏量：${formatRankNumber(source.collectionCount)} 册`
+                ].join("<br/>");
+            }
+        },
+        xAxis: {
+            type: "value",
+            axisLabel: { color: "#9bb5ca" },
+            splitLine: { lineStyle: { color: "rgba(255,255,255,0.08)" } }
+        },
+        yAxis: {
+            type: "category",
+            data: displayData.map((item) => item.locationName),
+            axisLabel: {
+                color: "#dbe7f3",
+                width: 132,
+                overflow: "truncate"
+            },
+            axisTick: { show: false },
+            axisLine: { show: false }
+        },
+        series: [{
+            type: "bar",
+            data: displayData.map((item) => item.collectionCount),
+            barWidth: 16,
+            showBackground: true,
+            backgroundStyle: {
+                color: "rgba(255,255,255,0.04)",
+                borderRadius: 10
+            },
+            itemStyle: {
+                borderRadius: [0, 10, 10, 0],
+                color: new echarts.graphic.LinearGradient(1, 0, 0, 0, [
+                    { offset: 0, color: "#74d3ff" },
+                    { offset: 1, color: "#4ea8ff" }
+                ])
+            },
+            label: {
+                show: true,
+                position: "right",
+                color: "#eff6fd",
+                formatter(value) {
+                    return formatRankNumber(value.value);
+                }
+            }
+        }]
+    });
+}
+
+function renderCollectionLocationStats(data) {
+    const displayData = (data || []).slice(0, 6).map((item) => ({
+        name: item.locationName,
+        value: item.collectionCount,
+        departmentName: item.departmentName
+    }));
+
+    if (!displayData.length) {
+        collectionLocationChart.setOption({
+            title: {
+                text: "暂无馆藏地址数据",
+                left: "center",
+                top: "middle",
+                textStyle: { color: "#9bb5ca", fontSize: 18, fontWeight: 400 }
+            },
+            series: []
+        }, true);
+        return;
+    }
+
+    collectionLocationChart.setOption({
+        animationDuration: 900,
+        tooltip: {
+            trigger: "item",
+            formatter(params) {
+                const source = params?.data;
+                if (!source) return "";
+                return [
+                    `${source.name}`,
+                    `${source.departmentName || "未匹配部门"}`,
+                    `馆藏量：${formatRankNumber(source.value)} 册`
+                ].join("<br/>");
+            }
+        },
         legend: {
             bottom: 0,
             textStyle: { color: "#c5d8e8" }
         },
         series: [{
             type: "pie",
-            radius: ["38%", "68%"],
+            radius: ["36%", "66%"],
             center: ["50%", "45%"],
-            data,
+            data: displayData,
             label: { color: "#eff6fd" },
             labelLine: { lineStyle: { color: "rgba(255,255,255,0.25)" } },
             itemStyle: {
                 borderColor: "#081726",
                 borderWidth: 4
             },
-            color: ["#74d3ff", "#ffc857", "#61d6a0", "#ff8e72"]
+            color: ["#5ad8a6", "#5b8ff9", "#f6bd16", "#e8684a", "#6dc8ec", "#9270ca"]
         }]
     });
 }
 
 function formatRankNumber(value) {
     return new Intl.NumberFormat("zh-CN").format(Number(value) || 0);
+}
+
+function renderCollectionLocationStats(data) {
+    const displayData = (data || []).slice(0, 6).map((item) => ({
+        name: item.departmentName
+                ? `${item.departmentName}-${item.locationName}`
+                : item.locationName,
+        value: item.collectionCount,
+        departmentName: item.departmentName,
+        locationName: item.locationName
+    }));
+
+    renderDonutChart(collectionLocationChart, displayData, {
+        colors: ["#5ad8a6", "#5b8ff9", "#f6bd16", "#e8684a", "#6dc8ec", "#9270ca"],
+        emptyText: "暂无馆藏地址数据",
+        centerTitle: "地址总量",
+        tooltipFormatter(params) {
+            const source = params?.data;
+            if (!source) return "";
+            return [
+                `馆藏地址：${source.locationName || source.name}`,
+                `所属部门：${source.departmentName || "未匹配部门"}`,
+                `馆藏量：${formatRankNumber(source.value)} 册`
+            ].join("<br/>");
+        }
+    });
 }
 
 function renderReaderBorrowRank(period = activeReaderRankPeriod) {
@@ -475,6 +727,30 @@ function renderReaderBorrowRank(period = activeReaderRankPeriod) {
     readerRankList.classList.remove("is-switching");
     void readerRankList.offsetWidth;
     readerRankList.classList.add("is-switching");
+}
+
+function renderNewBooks(items = []) {
+    if (!newBooksList) {
+        return;
+    }
+
+    if (!items.length) {
+        newBooksList.innerHTML = '<div class="new-books-empty">当前暂无新书通报数据</div>';
+        return;
+    }
+
+    newBooksList.innerHTML = items.slice(0, 6).map((item, index) => `
+        <article class="new-books-item">
+            <div class="new-books-item-copy">
+                <div class="new-books-item-field">
+                    <h3 class="new-books-item-title" title="${item.title || "未知题名"}">${item.title || "未知题名"}</h3>
+                </div>
+                <div class="new-books-item-author-row">
+                    <div class="new-books-item-author" title="${item.author || "未知责任者"}">${item.author || "未知责任者"}</div>
+                </div>
+            </div>
+        </article>
+    `).join("");
 }
 
 function restartReaderRankTimer() {
@@ -542,10 +818,12 @@ function renderStatus(status, dbCheck, homeData) {
 
 async function loadDashboard(forceRefresh = false) {
     try {
-        const [status, dbCheck, homeData] = await Promise.all([
+        const [status, dbCheck, homeData, collectionLocationStats, newBooks] = await Promise.all([
             request("/api/admin/status"),
             request("/api/admin/db-check"),
-            request(forceRefresh ? "/api/screen/refresh?force=true" : "/api/screen/home")
+            request(forceRefresh ? "/api/screen/refresh?force=true" : "/api/screen/home"),
+            request("/api/screen/collection/location-stats"),
+            request("/api/screen/new-books").catch(() => [])
         ]);
 
         if (modeLabel) {
@@ -558,7 +836,9 @@ async function loadDashboard(forceRefresh = false) {
         renderBorrowTrend(homeData.borrowTrend, homeData.returnTrend);
         renderTopBooks(homeData.topBooks);
         renderCollectionDistribution(homeData.collectionDistribution);
+        renderCollectionLocationStats(collectionLocationStats);
         startReaderRankRotation(homeData.weeklyReaderBorrowRanking, homeData.monthlyReaderBorrowRanking);
+        renderNewBooks(newBooks);
         renderStatus(status, dbCheck, homeData);
     } catch (error) {
         console.error(error);
@@ -571,6 +851,7 @@ window.addEventListener("resize", () => {
     borrowTrendChart?.resize();
     topBooksChart?.resize();
     collectionChart?.resize();
+    collectionLocationChart?.resize();
     updateSpotlightHeadlineMarquee();
 });
 

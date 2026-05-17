@@ -6,7 +6,7 @@ spring:
     driver-class-name: oracle.jdbc.OracleDriver
   data:
     redis:
-      host: 192.168.2.100
+      host: 192.168.2.99
       port: 6379
       timeout: 3s
 
@@ -17,3 +17,5 @@ app:
   collector:
     use-mock-data: false
     timezone: Asia/Shanghai
+    new-books-url-template: http://192.168.2.99:8081/datasnap/rest/TInterFace/newbooksnolocal/{days}
+    new-books-default-days: 360

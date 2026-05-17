@@ -40,6 +40,8 @@ public class AppProperties {
     public static class Collector {
         private boolean useMockData = false;
         private String timezone = "Asia/Shanghai";
+        private String newBooksUrlTemplate = "http://192.168.2.99:8081/datasnap/rest/TInterFace/newbooksnolocal/{days}";
+        private int newBooksDefaultDays = 30;
 
         public boolean isUseMockData() {
             return useMockData;
@@ -55,6 +57,22 @@ public class AppProperties {
 
         public void setTimezone(String timezone) {
             this.timezone = timezone;
+        }
+
+        public String getNewBooksUrlTemplate() {
+            return newBooksUrlTemplate;
+        }
+
+        public void setNewBooksUrlTemplate(String newBooksUrlTemplate) {
+            this.newBooksUrlTemplate = newBooksUrlTemplate;
+        }
+
+        public int getNewBooksDefaultDays() {
+            return newBooksDefaultDays;
+        }
+
+        public void setNewBooksDefaultDays(int newBooksDefaultDays) {
+            this.newBooksDefaultDays = newBooksDefaultDays;
         }
     }
 }

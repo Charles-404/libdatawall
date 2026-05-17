@@ -2,7 +2,9 @@ package com.library.bigscreen.controller;
 
 import com.library.bigscreen.common.ApiResponse;
 import com.library.bigscreen.model.vo.ChartPointVO;
+import com.library.bigscreen.model.vo.CollectionLocationStatVO;
 import com.library.bigscreen.model.vo.HomeScreenVO;
+import com.library.bigscreen.model.vo.NewBookNoticeVO;
 import com.library.bigscreen.model.vo.OverviewCardVO;
 import com.library.bigscreen.model.vo.ReaderBorrowRankVO;
 import com.library.bigscreen.service.HomeScreenService;
@@ -47,6 +49,18 @@ public class ScreenController {
     @GetMapping("/collection/category-stats")
     public ApiResponse<List<ChartPointVO>> collectionCategoryStats() {
         return ApiResponse.success(homeScreenService.getHomeScreen().collectionDistribution());
+    }
+
+    @GetMapping("/collection/location-stats")
+    public ApiResponse<List<CollectionLocationStatVO>> collectionLocationStats() {
+        return ApiResponse.success(homeScreenService.getCollectionLocationStats());
+    }
+
+    @GetMapping("/new-books")
+    public ApiResponse<List<NewBookNoticeVO>> newBooks(
+            @RequestParam(required = false) Integer days
+    ) {
+        return ApiResponse.success(homeScreenService.getNewBookNotices(days));
     }
 
     @GetMapping("/borrow/trend")

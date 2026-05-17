@@ -1,8 +1,13 @@
 package com.library.bigscreen.service.collector;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.library.bigscreen.common.BusinessException;
 import com.library.bigscreen.config.AppProperties;
 import com.library.bigscreen.model.dto.CollectedLibraryMetrics;
+import com.library.bigscreen.model.dto.CollectionLocationStatItem;
 import com.library.bigscreen.model.dto.DistributionItem;
+import com.library.bigscreen.model.dto.NewBookNoticeItem;
+import com.library.bigscreen.model.dto.NewBookNoticeLocalItem;
 import com.library.bigscreen.model.dto.RankItem;
 import com.library.bigscreen.model.dto.ReaderBorrowRankItem;
 import com.library.bigscreen.model.dto.TrendPoint;
@@ -20,6 +25,8 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowCallbackHandler;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
 
 @Component
 @ConditionalOnProperty(prefix = "app.collector", name = "use-mock-data", havingValue = "false")
@@ -137,26 +144,56 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
             WHERE ROWNUM <= 10
             """;
 
-    private static final String COLLECTION_COUNT_SQL = """
-            SELECT COUNT(*)
-            FROM \u9986\u85cf\u5178\u85cf\u5e93
-            WHERE \u72b6\u6001 = 'G'
-              AND \u5e93\u952e\u7801 = ?
+    private static final String COLLECTION_DISTRIBUTION_SQL = """
+            SELECT category_name, SUM(collection_count) AS collection_count
+            FROM (
+                SELECT CASE
+                           WHEN \u5e93\u952e\u7801 = '1' THEN '\u4e2d\u6587\u56fe\u4e66'
+                           WHEN \u5e93\u952e\u7801 = '2' THEN '\u5916\u6587\u56fe\u4e66'
+                           WHEN \u5e93\u952e\u7801 = '3' THEN '\u4e2d\u6587\u671f\u520a'
+                           WHEN \u5e93\u952e\u7801 = '4' THEN '\u5916\u6587\u671f\u520a'
+                           ELSE '\u5176\u4ed6'
+                       END AS category_name,
+                       COUNT(*) AS collection_count
+                FROM \u9986\u85cf\u5178\u85cf\u5e93
+                WHERE \u72b6\u6001 = 'G'
+                GROUP BY CASE
+                             WHEN \u5e93\u952e\u7801 = '1' THEN '\u4e2d\u6587\u56fe\u4e66'
+                             WHEN \u5e93\u952e\u7801 = '2' THEN '\u5916\u6587\u56fe\u4e66'
+                             WHEN \u5e93\u952e\u7801 = '3' THEN '\u4e2d\u6587\u671f\u520a'
+                             WHEN \u5e93\u952e\u7801 = '4' THEN '\u5916\u6587\u671f\u520a'
+                             ELSE '\u5176\u4ed6'
+                         END
+            )
+            GROUP BY category_name
+            ORDER BY collection_count DESC
             """;
 
-    private static final List<CollectionCategory> COLLECTION_CATEGORIES = List.of(
-            new CollectionCategory("1", "\u4e2d\u6587\u56fe\u4e66"),
-            new CollectionCategory("2", "\u5916\u6587\u56fe\u4e66"),
-            new CollectionCategory("3", "\u4e2d\u6587\u671f\u520a"),
-            new CollectionCategory("4", "\u5916\u6587\u671f\u520a")
-    );
+    private static final String COLLECTION_LOCATION_STATS_SQL = """
+            SELECT NVL(d.\u90e8\u95e8\u540d\u79f0, '\u672a\u77e5\u90e8\u95e8') AS department_name,
+                   NVL(c.\u9986\u85cf\u5730\u5740, '\u672a\u77e5\u9986\u85cf\u5730\u5740') AS location_name,
+                   COUNT(*) AS collection_count
+            FROM \u9986\u85cf\u5178\u85cf\u5e93 c
+            LEFT JOIN \u9986\u85cf\u5730\u5740\u5b9a\u4e49 d
+              ON c.\u9986\u85cf\u5730\u5740 = d.\u9986\u85cf\u5730\u5740
+            WHERE c.\u72b6\u6001 = 'G'
+            GROUP BY NVL(d.\u90e8\u95e8\u540d\u79f0, '\u672a\u77e5\u90e8\u95e8'),
+                     NVL(c.\u9986\u85cf\u5730\u5740, '\u672a\u77e5\u9986\u85cf\u5730\u5740')
+            ORDER BY COUNT(*) DESC, NVL(c.\u9986\u85cf\u5730\u5740, '\u672a\u77e5\u9986\u85cf\u5730\u5740')
+            """;
 
     private final JdbcTemplate jdbcTemplate;
     private final AppProperties appProperties;
+    private final RestTemplate restTemplate;
 
-    public OracleApiLibraryMetricsCollector(JdbcTemplate jdbcTemplate, AppProperties appProperties) {
+    public OracleApiLibraryMetricsCollector(
+            JdbcTemplate jdbcTemplate,
+            AppProperties appProperties,
+            RestTemplate restTemplate
+    ) {
         this.jdbcTemplate = jdbcTemplate;
         this.appProperties = appProperties;
+        this.restTemplate = restTemplate;
     }
 
     @Override
@@ -200,6 +237,77 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
         );
     }
 
+    @Override
+    public List<CollectionLocationStatItem> queryCollectionLocationStats() {
+        return jdbcTemplate.query(
+                COLLECTION_LOCATION_STATS_SQL,
+                (resultSet, rowNum) -> new CollectionLocationStatItem(
+                        resultSet.getString("department_name"),
+                        resultSet.getString("location_name"),
+                        resultSet.getLong("collection_count")
+                )
+        );
+    }
+
+    @Override
+    public List<NewBookNoticeItem> queryNewBookNotices(int days) {
+        try {
+            String requestUrl = buildNewBooksUrl(days);
+            JsonNode root = requestUrl.contains("{days}")
+                    ? restTemplate.getForObject(requestUrl, JsonNode.class, days)
+                    : restTemplate.getForObject(requestUrl, JsonNode.class);
+            JsonNode resultNode = root == null ? null : root.path("result");
+            JsonNode itemsNode = resultNode != null && resultNode.isArray() && !resultNode.isEmpty()
+                    ? resultNode.get(0).path("fields").path("Data").path("fields").path("FItems")
+                    : null;
+
+            if (itemsNode == null || !itemsNode.isArray()) {
+                return List.of();
+            }
+
+            List<NewBookNoticeItem> items = new ArrayList<>();
+            for (JsonNode itemNode : itemsNode) {
+                JsonNode fields = itemNode.path("fields");
+                JsonNode localItemsNode = fields.path("LocalList").path("fields").path("FItems");
+
+                List<NewBookNoticeLocalItem> localItems = new ArrayList<>();
+                if (localItemsNode.isArray()) {
+                    for (JsonNode localItemNode : localItemsNode) {
+                        JsonNode localFields = localItemNode.path("fields");
+                        localItems.add(new NewBookNoticeLocalItem(
+                                textValue(localFields, "CollectionTime"),
+                                textValue(localFields, "Price"),
+                                textValue(localFields, "BarCode"),
+                                textValue(localFields, "BorryState"),
+                                textValue(localFields, "AcessNo"),
+                                textValue(localFields, "LocalName")
+                        ));
+                    }
+                }
+
+                items.add(new NewBookNoticeItem(
+                        textValue(fields, "BTitle"),
+                        textValue(fields, "BAuther"),
+                        textValue(fields, "BISBN"),
+                        textValue(fields, "BCallNo"),
+                        textValue(fields, "BPublishDay"),
+                        textValue(fields, "BPublish"),
+                        textValue(fields, "BPublishLocal"),
+                        textValue(fields, "BLangusge"),
+                        textValue(fields, "MainKay"),
+                        textValue(fields, "DBKay"),
+                        textValue(fields, "BookAddress"),
+                        textValue(fields, "bookurl"),
+                        localItems
+                ));
+            }
+            return items;
+        } catch (RestClientException exception) {
+            log.error("Failed to fetch new book notices from external API", exception);
+            throw new BusinessException(1002, "new book notice api request failed");
+        }
+    }
+
     private long queryForLong(String sql) {
         Long result = jdbcTemplate.queryForObject(sql, Long.class);
         return result == null ? 0L : result;
@@ -210,18 +318,31 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
         return result == null ? 0L : result;
     }
 
+    private String buildNewBooksUrl(int days) {
+        String template = appProperties.getCollector().getNewBooksUrlTemplate();
+        return template != null && template.contains("{days}")
+                ? template
+                : String.format("%s/%d", template == null ? "" : template.replaceAll("/+$", ""), days);
+    }
+
+    private String textValue(JsonNode node, String fieldName) {
+        JsonNode fieldNode = node.path(fieldName);
+        return fieldNode.isMissingNode() || fieldNode.isNull() ? "" : fieldNode.asText("");
+    }
+
     private long fetchTodayVisitorCountFromApi() {
         log.info("Calling visitor count API placeholder");
         return 0L;
     }
 
     private List<DistributionItem> queryCollectionDistribution() {
-        List<DistributionItem> distribution = new ArrayList<>();
-        for (CollectionCategory category : COLLECTION_CATEGORIES) {
-            long count = queryForLong(COLLECTION_COUNT_SQL, category.code());
-            distribution.add(new DistributionItem(category.name(), count));
-        }
-        return distribution;
+        return jdbcTemplate.query(
+                COLLECTION_DISTRIBUTION_SQL,
+                (resultSet, rowNum) -> new DistributionItem(
+                        resultSet.getString("category_name"),
+                        resultSet.getLong("collection_count")
+                )
+        );
     }
 
     private List<TrendPoint> queryBorrowTrend() {
@@ -284,8 +405,5 @@ public class OracleApiLibraryMetricsCollector implements LibraryMetricsCollector
             log.warn("Failed to query {} from Oracle, fallback to empty list: {}", rankingType, exception.getMessage());
             return List.of();
         }
-    }
-
-    private record CollectionCategory(String code, String name) {
     }
 }

@@ -102,12 +102,25 @@
                 <div class="chart-box top-books-box" id="topBooksChart"></div>
             </section>
 
-            <section class="panel chart-panel">
+            <section class="panel chart-panel collection-combo-panel">
                 <div class="panel-title-wrap">
                     <h2>馆藏分类分布</h2>
-                    <span class="panel-hint">按资源类型统计</span>
+                    <span class="panel-hint">按资源类型与馆藏地址统计</span>
                 </div>
-                <div class="chart-box" id="collectionChart"></div>
+                <div class="collection-combo-grid">
+                    <div class="collection-combo-card">
+                        <div class="collection-combo-card-head">
+                            <span>馆藏分类</span>
+                        </div>
+                        <div class="chart-box" id="collectionChart"></div>
+                    </div>
+                    <div class="collection-combo-card">
+                        <div class="collection-combo-card-head">
+                            <span>馆藏地址</span>
+                        </div>
+                        <div class="chart-box" id="collectionLocationChart"></div>
+                    </div>
+                </div>
             </section>
 
             <section class="panel reader-rank-panel">
@@ -128,6 +141,18 @@
                         <span>借阅次数</span>
                     </div>
                     <div class="reader-rank-list" id="readerRankList"></div>
+                </div>
+            </section>
+            <section class="panel new-books-panel">
+                <div class="panel-title-wrap">
+                    <div>
+                        <h2>新书通报</h2>
+                        <p class="panel-subtitle">近期入库新书，重点展示题名与责任者</p>
+                    </div>
+                    <span class="panel-hint">来源：API</span>
+                </div>
+                <div class="new-books-board">
+                    <div class="new-books-list" id="newBooksList"></div>
                 </div>
             </section>
         </main>

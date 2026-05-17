@@ -2,7 +2,10 @@ package com.library.bigscreen.service.collector;
 
 import com.library.bigscreen.config.AppProperties;
 import com.library.bigscreen.model.dto.CollectedLibraryMetrics;
+import com.library.bigscreen.model.dto.CollectionLocationStatItem;
 import com.library.bigscreen.model.dto.DistributionItem;
+import com.library.bigscreen.model.dto.NewBookNoticeItem;
+import com.library.bigscreen.model.dto.NewBookNoticeLocalItem;
 import com.library.bigscreen.model.dto.RankItem;
 import com.library.bigscreen.model.dto.ReaderBorrowRankItem;
 import com.library.bigscreen.model.dto.TrendPoint;
@@ -80,6 +83,71 @@ public class MockLibraryMetricsCollector implements LibraryMetricsCollector {
                         new DistributionItem("\u5916\u6587\u671f\u520a", 7545)
                 ),
                 now
+        );
+    }
+
+    @Override
+    public List<CollectionLocationStatItem> queryCollectionLocationStats() {
+        return List.of(
+                new CollectionLocationStatItem("\u793e\u79d1\u501f\u9605\u90e8", "\u793e\u79d1\u4e00\u4e66\u5e93", 128450),
+                new CollectionLocationStatItem("\u793e\u79d1\u501f\u9605\u90e8", "\u793e\u79d1\u4e8c\u4e66\u5e93", 96320),
+                new CollectionLocationStatItem("\u81ea\u79d1\u501f\u9605\u90e8", "\u81ea\u79d1\u4e00\u4e66\u5e93", 142780),
+                new CollectionLocationStatItem("\u671f\u520a\u9605\u89c8\u90e8", "\u4e2d\u6587\u671f\u520a\u5e93", 65410),
+                new CollectionLocationStatItem("\u53c2\u8003\u54a8\u8be2\u90e8", "\u5de5\u5177\u4e66\u5e93", 18360)
+        );
+    }
+
+    @Override
+    public List<NewBookNoticeItem> queryNewBookNotices(int days) {
+        return List.of(
+                new NewBookNoticeItem(
+                        "\u5efa\u7b51\u5bb6\u4f0a\u4e1c\u4e30\u96c4 \u6c38\u8fdc\u70ed\u60c5\u3001\u524d\u536b\u7684\u201c\u5192\u9669\u5bb6\u201d",
+                        "\u8c22\u5b97\u54f2\u8457",
+                        "7515308982",
+                        "K",
+                        "2012",
+                        "",
+                        "",
+                        "",
+                        "485606",
+                        "7",
+                        "",
+                        "",
+                        List.of(
+                                new NewBookNoticeLocalItem(
+                                        "2025-09-17 15:07:56.0",
+                                        "0",
+                                        "",
+                                        "\u5728\u9986",
+                                        "D124678",
+                                        "\u7535\u5b50\u56fe\u4e66"
+                                )
+                        )
+                ),
+                new NewBookNoticeItem(
+                        "\u57ce\u5e02\u66f4\u65b0\u4e0e\u516c\u5171\u7a7a\u95f4\u8bbe\u8ba1",
+                        "\u738b\u6653\u5cf0\u8457",
+                        "9787112299988",
+                        "TU984",
+                        "2025",
+                        "\u4e2d\u56fd\u5efa\u7b51\u5de5\u4e1a\u51fa\u7248\u793e",
+                        "\u5317\u4eac",
+                        "\u4e2d\u6587",
+                        "598321",
+                        "1",
+                        "\u793e\u79d1\u4e00\u4e66\u5e93",
+                        "",
+                        List.of(
+                                new NewBookNoticeLocalItem(
+                                        "2025-05-10 10:23:11.0",
+                                        "68.00",
+                                        "A00012345",
+                                        "\u5728\u9986",
+                                        "TU984/102",
+                                        "\u793e\u79d1\u4e00\u4e66\u5e93"
+                                )
+                        )
+                )
         );
     }
 }
